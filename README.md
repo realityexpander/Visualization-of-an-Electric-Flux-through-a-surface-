@@ -4,7 +4,7 @@ Rotate a flat surface in a uniform electric field and see how the field angle ch
 
 <img width="1013" height="740" alt="image" src="https://github.com/user-attachments/assets/0c46c10b-4429-4810-addb-dba2285c4772" />
 
-Link to live app:
+Link to live app: https://realityexpander.github.io/Visualization-of-an-Electric-Flux-through-a-surface-/
 
 ## Run locally
 
