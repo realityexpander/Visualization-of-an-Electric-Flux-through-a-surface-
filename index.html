@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Rotate a 3D surface and explore how field direction changes electric flux.">
+  <meta name="theme-color" content="#f0f3f8">
+  <title>Electric Flux in 3D</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f0f3f8;
+      --panel: #ffffff;
+      --ink: #15243c;
+      --muted: #52627a;
+      --line: #d9e1eb;
+      --blue: #265ad0;
+      --navy: #10213c;
+      --scene-border: #283d5d;
+      --scene-ink: #edf3fe;
+      --scene-muted: #b0bfd7;
+      --field-ink: #83baff;
+      --surface-ink: #83baff;
+      --projection-ink: #ffcc71;
+      --radius: 18px;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.5;
+    }
+    h1, h2, p, figure, dl, dd { margin: 0; }
+    button, input { font: inherit; }
+    button {
+      cursor: pointer;
+      transition: background-color .15s, border-color .15s;
+    }
+    button:focus-visible, input:focus-visible {
+      outline: 3px solid #3e7ef0;
+      outline-offset: 3px;
+    }
+    .app {
+      width: min(1180px, 100% - 48px);
+      margin: 0 auto;
+      padding: clamp(32px, 5vw, 68px) 0 36px;
+    }
+    .app-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px 32px;
+      margin-bottom: 26px;
+    }
+    h1 {
+      font-size: clamp(2.05rem, 4.5vw, 3.9rem);
+      line-height: 1.04;
+      letter-spacing: -.06em;
+    }
+    .subtitle { margin-top: 10px; color: var(--muted); }
+    .formula {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: .1em .36em;
+      padding: 12px 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+      font: clamp(1rem, 2.1vw, 1.4rem)/1.35 Georgia, serif;
+    }
+    .formula span { white-space: nowrap; }
+    .formula sub { font-size: .65em; }
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(290px, 325px);
+      gap: 18px;
+      align-items: start;
+    }
+    .viewport {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--scene-ink);
+      background: var(--navy);
+      border: 1px solid var(--scene-border);
+      border-radius: var(--radius);
+    }
+    .viewport-header, .viewport-footer {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      padding: 13px 17px;
+    }
+    .viewport-header { justify-content: space-between; border-bottom: 1px solid var(--scene-border); }
+    .viewport-footer { border-top: 1px solid var(--scene-border); }
+    .viewport-header p, .viewport-footer { color: var(--scene-muted); font-size: .82rem; }
+    .orbit-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+    .view-button {
+      display: inline-grid;
+      place-items: center;
+      min-width: 34px;
+      min-height: 34px;
+      padding: 2px 6px;
+      color: var(--scene-ink);
+      background: #172c4b;
+      border: 1px solid #385174;
+      border-radius: 7px;
+    }
+    .view-button:hover { background: #263f64; }
+    .view-button.reset { margin-left: 4px; padding-inline: 9px; font-size: .8rem; }
+    .flux-scene {
+      display: block;
+      width: 100%;
+      height: clamp(320px, 45vw, 490px);
+      background: radial-gradient(ellipse at 50% 48%, #172e50 0, var(--navy) 70%);
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+    .flux-scene:active { cursor: grabbing; }
+    .flux-scene text {
+      font-size: .88rem;
+      font-weight: 650;
+      paint-order: stroke;
+      stroke: var(--navy);
+      stroke-width: 4px;
+      stroke-linejoin: round;
+      dominant-baseline: central;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .legend-mark { width: 17px; border-top: 2px solid; }
+    .legend-mark.field { color: var(--field-ink); }
+    .legend-mark.normal { color: var(--scene-ink); border-top-style: dashed; }
+    .legend-mark.component { color: var(--projection-ink); }
+    .control-panel {
+      min-width: 0;
+      padding: 22px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+    .angle-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .angle-heading h2 { font-size: 1.02rem; }
+    .angle-value {
+      color: var(--blue);
+      font-size: 1.65rem;
+      font-weight: 720;
+      font-variant-numeric: tabular-nums;
+    }
+    .angle-copy { color: var(--muted); font-size: .86rem; margin: 4px 0 12px; }
+    .angle-slider { display: block; width: 100%; margin: 0; height: 36px; accent-color: var(--blue); }
+    .angle-presets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin-top: 4px;
+    }
+    .angle-button {
+      min-height: 39px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f8faff;
+      color: var(--ink);
+      font-size: .86rem;
+      font-weight: 630;
+    }
+    .angle-button:hover { border-color: #91a9d8; }
+    .angle-button[aria-pressed="true"] { color: #fff; background: var(--blue); border-color: var(--blue); }
+    .results {
+      display: grid;
+      gap: 15px;
+      margin-top: 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+    .result dt { font-size: .84rem; color: var(--muted); }
+    .result dd { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+    .result-number { font-size: 1.44rem; font-weight: 690; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+    .result.flux .result-number { font-size: 1.85rem; }
+    .unit { font-size: .82rem; color: var(--muted); }
+    .result-description { font-size: .86rem; color: var(--muted); }
+    .model-description { margin-top: 16px; font-size: .85rem; color: var(--muted); }
+    @media (max-width: 880px) {
+      .app-header { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 740px) {
+      .app { width: min(550px, 100% - 28px); padding-top: 24px; }
+      .app-header { gap: 12px; margin-bottom: 16px; }
+      .workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .flux-scene { height: clamp(260px, 75vw, 360px); }
+      .control-panel { padding: 18px; }
+      .viewport-header, .viewport-footer { padding: 10px 12px; }
+      .view-button { min-height: 40px; min-width: 39px; }
+    }
+    @media (pointer: coarse) {
+      .angle-slider, .angle-button, .view-button { min-height: 44px; }
+      .view-button { min-width: 44px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <main id="electric-flux-3d" class="app">
+    <header class="app-header">
+      <div>
+        <h1>Electric Flux in 3D</h1>
+        <p class="subtitle">Explore how a uniform electric field passes through a flat surface.</p>
+      </div>
+      <p class="formula" aria-label="Electric flux equals the surface integral of the electric field dotted with the oriented area element, which equals the surface integral of E cosine theta d S.">
+        <span>Φ<sub>E</sub> =</span>
+        <span>∬<sub>S</sub> <b>E</b> · d<b>S</b></span>
+        <span>= ∬<sub>S</sub> E cos(θ) dS</span>
+      </p>
+    </header>
+
+    <div class="workspace">
+      <figure class="viewport">
+        <div class="viewport-header">
+          <p>Drag to rotate</p>
+          <div class="orbit-controls" role="group" aria-label="Rotate 3D view">
+            <button class="view-button" type="button" data-yaw="-1" data-pitch="0" aria-label="Rotate left">←</button>
+            <button class="view-button" type="button" data-yaw="1" data-pitch="0" aria-label="Rotate right">→</button>
+            <button class="view-button" type="button" data-yaw="0" data-pitch="1" aria-label="Rotate up">↑</button>
+            <button class="view-button" type="button" data-yaw="0" data-pitch="-1" aria-label="Rotate down">↓</button>
+            <button class="view-button reset" type="button" data-reset>Reset view</button>
+          </div>
+        </div>
+
+        <svg class="flux-scene" role="img" aria-labelledby="flux-scene-title flux-scene-description">
+          <title id="flux-scene-title">Rotatable 3D electric flux diagram</title>
+          <desc id="flux-scene-description">Parallel electric field arrows cross a gridded surface S. The highlighted area element dS has a unit normal n̂. The arc theta is measured from the normal to the field E. A dashed line projects E onto the normal axis.</desc>
+          <g data-geometry></g>
+          <g data-labels></g>
+        </svg>
+        <noscript><p>This diagram requires JavaScript.</p></noscript>
+
+        <figcaption class="viewport-footer">
+          <span class="legend-item"><span class="legend-mark field" aria-hidden="true"></span>Electric field <b>E</b></span>
+          <span class="legend-item"><span class="legend-mark normal" aria-hidden="true"></span>Unit normal <b>n̂</b></span>
+          <span class="legend-item"><span class="legend-mark component" aria-hidden="true"></span>Normal component <b>E cos θ</b></span>
+        </figcaption>
+      </figure>
+
+      <section class="control-panel" aria-labelledby="flux-angle-heading">
+        <div class="angle-heading">
+          <h2 id="flux-angle-heading"><label for="flux-angle-input">Field angle θ</label></h2>
+          <span class="angle-value" data-angle>40°</span>
+        </div>
+        <p class="angle-copy" id="flux-angle-copy">Measured from the surface normal to the field.</p>
+        <input class="angle-slider" id="flux-angle-input" type="range" min="0" max="180" step="1" value="40" aria-valuetext="40 degrees" aria-describedby="flux-angle-copy">
+        <div class="angle-presets" role="group" aria-label="Example field angles">
+          <button class="angle-button" type="button" data-set-angle="0" aria-pressed="false">0°</button>
+          <button class="angle-button" type="button" data-set-angle="90" aria-pressed="false">90°</button>
+          <button class="angle-button" type="button" data-set-angle="180" aria-pressed="false">180°</button>
+        </div>
+
+        <div class="results" aria-live="polite" aria-atomic="true">
+          <dl class="result">
+            <dt>Normal field · E cos θ</dt>
+            <dd><span class="result-number" data-normal>+7.66</span><span class="unit">N/C</span></dd>
+          </dl>
+          <dl class="result flux">
+            <dt>Electric flux · EA cos θ</dt>
+            <dd><span class="result-number" data-flux>+45.96</span><span class="unit">N·m²/C</span></dd>
+          </dl>
+          <p class="result-description" data-description>The field crosses the surface in the direction of the chosen normal.</p>
+        </div>
+      </section>
+    </div>
+    <p class="model-description">Model assumptions · Uniform field <b>10 N/C</b> · Flat surface <b>6 m²</b></p>
+  </main>
+
+  <script>
+    (() => {
+      const root = document.getElementById('electric-flux-3d');
+      const scene = root.querySelector('.flux-scene');
+      const geometry = root.querySelector('[data-geometry]');
+      const annotations = root.querySelector('[data-labels]');
+      const angleInput = root.querySelector('#flux-angle-input');
+      const angleReadout = root.querySelector('[data-angle]');
+      const normalReadout = root.querySelector('[data-normal]');
+      const fluxReadout = root.querySelector('[data-flux]');
+      const description = root.querySelector('[data-description]');
+      const resetButton = root.querySelector('[data-reset]');
+      const presets = root.querySelectorAll('[data-set-angle]');
+      const svgNS = 'http://www.w3.org/2000/svg';
+
+      const fieldInk = 'var(--field-ink)';
+      const componentInk = 'var(--projection-ink)';
+      const neutralInk = 'var(--scene-ink)';
+      const quietInk = 'var(--scene-muted)';
+      const surfaceInk = 'var(--surface-ink)';
+
+      const toRadians = Math.PI / 180;
+      const magnitude = 10;
+      const halfWidth = 1.5;
+      const halfDepth = 1;
+      const area = 4 * halfWidth * halfDepth;
+      const fieldLength = 1.48;
+      const normalLength = 1.83;
+      const columns = 7;
+      const rows = 5;
+      const initialYaw = -55 * toRadians;
+      const initialPitch = 32 * toRadians;
+      let yaw = initialYaw;
+      let pitch = initialPitch;
+      let pointer = null;
+      let frameRequest = 0;
+
+      function add(parent, name, attributes, label) {
+        const element = document.createElementNS(svgNS, name);
+        for (const [key, value] of Object.entries(attributes)) {
+          element.setAttribute(key, value);
+        }
+        if (label !== undefined) element.textContent = label;
+        parent.appendChild(element);
+        return element;
+      }
+
+      function line(parent, start, end, ink, width, opacity = 1, dash) {
+        const attributes = {
+          x1: start[0], y1: start[1], x2: end[0], y2: end[1],
+          stroke: ink, 'stroke-width': width, opacity, 'stroke-linecap': 'round'
+        };
+        if (dash) attributes['stroke-dasharray'] = dash;
+        add(parent, 'line', attributes);
+      }
+
+      function polygon(parent, points, attributes) {
+        add(parent, 'polygon', {
+          points: points.map(([x, y]) => x + ',' + y).join(' '),
+          ...attributes
+        });
+      }
+
+      function arrow(parent, origin, tip, ink, width, head, opacity = 1, dash) {
+        const dx = tip[0] - origin[0];
+        const dy = tip[1] - origin[1];
+        const length = Math.hypot(dx, dy);
+        if (length < 1) return;
+        const size = Math.min(head, length * .6);
+        const ux = dx / length;
+        const uy = dy / length;
+        const base = [tip[0] - ux * size, tip[1] - uy * size];
+        line(parent, origin, base, ink, width, opacity, dash);
+        polygon(parent, [
+          tip,
+          [base[0] - uy * size * .44, base[1] + ux * size * .44],
+          [base[0] + uy * size * .44, base[1] - ux * size * .44]
+        ], {fill: ink, opacity});
+      }
+
+      function signed(value) {
+        const displayed = Math.round(value * 100) / 100;
+        if (displayed === 0) return '0.00';
+        return (displayed > 0 ? '+' : '−') + Math.abs(displayed).toFixed(2);
+      }
+
+      function draw() {
+        frameRequest = 0;
+        const {width, height} = scene.getBoundingClientRect();
+        if (!width || !height) return;
+        scene.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+        geometry.replaceChildren();
+        annotations.replaceChildren();
+
+        const angle = Number(angleInput.value) * toRadians;
+        const cosine = Math.cos(angle);
+        const sine = Math.sin(angle);
+        const scale = Math.min(width / 4.95, height / 4.28);
+        const horizontalX = -Math.sin(yaw);
+        const horizontalY = Math.cos(yaw);
+        const verticalX = -Math.sin(pitch) * Math.cos(yaw);
+        const verticalY = -Math.sin(pitch) * Math.sin(yaw);
+        const verticalZ = Math.cos(pitch);
+        const project = ([x, y, z]) => [
+          width * .5 + scale * (horizontalX * x + horizontalY * y),
+          height * .55 - scale * (verticalX * x + verticalY * y + verticalZ * z)
+        ];
+        const fieldAt = (x, y, length) => [x + length * sine, y, length * cosine];
+        const surfaceCorners = (x, y) => [[-x, -y, 0], [x, -y, 0], [x, y, 0], [-x, y, 0]].map(project);
+        const center = project([0, 0, 0]);
+        const backwards = cosine * Math.sin(pitch) < 0;
+        const fieldSamples = [
+          [-1.05, -.68], [0, -.68], [1.05, -.68],
+          [-1.05, 0], [1.05, 0],
+          [-1.05, .68], [0, .68], [1.05, .68]
+        ];
+
+        function backgroundField(behind) {
+          const from = behind === backwards ? 0 : -.78;
+          const to = behind === backwards ? .78 : 0;
+          for (const [x, y] of fieldSamples) {
+            const start = project(fieldAt(x, y, from));
+            const end = project(fieldAt(x, y, to));
+            const opacity = behind ? .33 : .6;
+            if (to > 0) arrow(geometry, start, end, fieldInk, 1.3, 6.5, opacity);
+            else line(geometry, start, end, fieldInk, 1.3, opacity);
+          }
+        }
+
+        backgroundField(true);
+        polygon(geometry, surfaceCorners(halfWidth, halfDepth), {
+          fill: surfaceInk, 'fill-opacity': .11, stroke: surfaceInk, 'stroke-opacity': .57,
+          'stroke-width': 1.3, 'stroke-linejoin': 'round'
+        });
+        for (let column = 1; column < columns; column++) {
+          const x = -halfWidth + 2 * halfWidth * column / columns;
+          line(geometry, project([x, -halfDepth, 0]), project([x, halfDepth, 0]), quietInk, 1, .25);
+        }
+        for (let row = 1; row < rows; row++) {
+          const y = -halfDepth + 2 * halfDepth * row / rows;
+          line(geometry, project([-halfWidth, y, 0]), project([halfWidth, y, 0]), quietInk, 1, .25);
+        }
+        polygon(geometry, surfaceCorners(halfWidth / columns, halfDepth / rows), {
+          fill: surfaceInk, 'fill-opacity': .32, stroke: surfaceInk, 'stroke-width': 1.6,
+          'stroke-linejoin': 'round'
+        });
+        backgroundField(false);
+
+        const normalTip = project([0, 0, normalLength]);
+        const fieldTip = project(fieldAt(0, 0, fieldLength));
+        const componentTip = project([0, 0, fieldLength * cosine]);
+        if (Math.abs(sine) > .001) line(geometry, fieldTip, componentTip, componentInk, 1.25, .83, '4 4');
+
+        if (angle > 0) {
+          const arcPoints = Array.from({length: 41}, (_, index) => {
+            const step = angle * index / 40;
+            return project([.54 * Math.sin(step), 0, .54 * Math.cos(step)]).join(',');
+          });
+          add(geometry, 'polyline', {
+            points: arcPoints.join(' '), fill: 'none', stroke: quietInk,
+            'stroke-width': 1.4, 'stroke-linecap': 'round'
+          });
+        }
+
+        arrow(geometry, center, fieldTip, fieldInk, 3, 11);
+        if (Math.abs(cosine) > .001) {
+          const aligned = Math.abs(sine) < .001;
+          arrow(geometry, center, componentTip, componentInk, aligned ? 1.8 : 2.8, aligned ? 7 : 10);
+        } else {
+          add(geometry, 'circle', {cx: center[0], cy: center[1], r: 4, fill: 'var(--navy)', stroke: componentInk, 'stroke-width': 2});
+        }
+        arrow(geometry, center, normalTip, neutralInk, 1.55, 8, .88, '5 4');
+        add(geometry, 'circle', {cx: center[0], cy: center[1], r: 2, fill: neutralInk});
+
+        const occupied = [];
+        const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+        const overlaps = (box, other) => (
+          box.left < other.right && box.right > other.left &&
+          box.top < other.bottom && box.bottom > other.top
+        );
+        function label(caption, point, ink, offsets, withLeader = false) {
+          const mark = add(annotations, 'text', {'text-anchor': 'middle', fill: ink}, caption);
+          const half = mark.getComputedTextLength() / 2;
+          const alternateOffsets = [[0, 24], [0, -24], [32, 24], [-32, 24], [32, -24], [-32, -24]];
+          const placements = [...offsets, ...alternateOffsets].map(([dx, dy]) => {
+            const x = clamp(point[0] + dx, half + 8, width - half - 8);
+            const y = clamp(point[1] + dy, 13, height - 13);
+            return {x, y, left: x - half - 4, right: x + half + 4, top: y - 9, bottom: y + 9};
+          });
+          const vacant = placements.find(box => !occupied.some(other => overlaps(box, other)));
+          const box = vacant || placements[placements.length - 1];
+          if (withLeader) {
+            const end = [clamp(point[0], box.left, box.right), clamp(point[1], box.top, box.bottom)];
+            if (Math.hypot(point[0] - end[0], point[1] - end[1]) > 5) {
+              line(annotations, point, end, ink, 1, .65);
+              annotations.appendChild(mark);
+            }
+          }
+          mark.setAttribute('x', box.x);
+          mark.setAttribute('y', box.y);
+          occupied.push(box);
+        }
+
+        const direction = fieldTip[0] >= center[0] ? 1 : -1;
+        label('n̂', normalTip, neutralInk, [[0, -14], [-14, -7], [14, -7], [0, 18]]);
+        label('E', fieldTip, fieldInk, [[direction * 15, -4], [direction * 16, 15], [0, -17], [-direction * 17, 9]]);
+        label(Math.abs(cosine) < .001 ? 'E cos θ = 0' : 'E cos θ', componentTip, componentInk,
+          [[-direction * 42, 0], [-direction * 42, 18], [direction * 42, -9], [direction * 46, 18]], true);
+
+        if (angle > 8 * toRadians) {
+          const arcLabel = project([.68 * Math.sin(angle / 2), 0, .68 * Math.cos(angle / 2)]);
+          label('θ', arcLabel, neutralInk, [[6 * direction, -7], [10 * direction, 12], [-16 * direction, -6], [0, 22]]);
+        }
+        const patchEdge = project([0, -halfDepth / rows, 0]);
+        label('dS', patchEdge, neutralInk, [[-24, 20], [25, 20], [-30, -10], [24, -20]], true);
+        const lowCorner = surfaceCorners(halfWidth, halfDepth).reduce((a, b) => a[1] > b[1] ? a : b);
+        label('S', lowCorner, neutralInk, [[0, 15], [-17, 10], [17, 10], [22, -11]]);
+      }
+
+      function requestDraw() {
+        if (frameRequest === 0) frameRequest = requestAnimationFrame(draw);
+      }
+
+      function updateAngle() {
+        const degrees = Number(angleInput.value);
+        const normal = magnitude * Math.cos(degrees * toRadians);
+        angleInput.setAttribute('aria-valuetext', degrees + ' degrees');
+        angleReadout.textContent = degrees + '°';
+        normalReadout.textContent = signed(normal);
+        fluxReadout.textContent = signed(normal * area);
+        for (const preset of presets) {
+          preset.setAttribute('aria-pressed', Number(preset.dataset.setAngle) === degrees);
+        }
+        if (degrees === 90) {
+          description.textContent = 'The field runs along the surface. The flux is zero.';
+        } else if (degrees < 90) {
+          description.textContent = 'The field crosses the surface in the direction of the chosen normal.';
+        } else {
+          description.textContent = 'The field crosses the surface opposite the chosen normal.';
+        }
+        requestDraw();
+      }
+
+      function rotate(deltaYaw, deltaPitch) {
+        yaw = (yaw + deltaYaw) % (2 * Math.PI);
+        pitch = Math.max(-85 * toRadians, Math.min(85 * toRadians, pitch + deltaPitch));
+        requestDraw();
+      }
+
+      angleInput.addEventListener('input', updateAngle);
+      for (const preset of presets) {
+        preset.addEventListener('click', () => {
+          angleInput.value = preset.dataset.setAngle;
+          updateAngle();
+        });
+      }
+      resetButton.addEventListener('click', () => {
+        yaw = initialYaw;
+        pitch = initialPitch;
+        requestDraw();
+      });
+      for (const button of root.querySelectorAll('[data-yaw]')) {
+        button.addEventListener('click', () => {
+          rotate(Number(button.dataset.yaw) * 15 * toRadians, Number(button.dataset.pitch) * 12 * toRadians);
+        });
+      }
+
+      scene.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        scene.setPointerCapture(event.pointerId);
+        pointer = {x: event.clientX, y: event.clientY, id: event.pointerId};
+      });
+      scene.addEventListener('pointermove', event => {
+        if (pointer?.id !== event.pointerId) return;
+        rotate((event.clientX - pointer.x) * .009, (event.clientY - pointer.y) * .009);
+        pointer.x = event.clientX;
+        pointer.y = event.clientY;
+      });
+      scene.addEventListener('lostpointercapture', event => {
+        if (pointer?.id === event.pointerId) pointer = null;
+      });
+
+      new ResizeObserver(requestDraw).observe(scene);
+      updateAngle();
+    })();
+  </script>
+</body>
+</html>
