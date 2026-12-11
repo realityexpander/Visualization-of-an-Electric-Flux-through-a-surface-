@@ -2,6 +2,10 @@
 
 Rotate a flat surface in a uniform electric field and see how the field angle changes the normal component and signed electric flux. The app uses a single HTML file with embedded CSS, JavaScript, and SVG. It runs offline in a modern browser.
 
+<img width="1013" height="740" alt="image" src="https://github.com/user-attachments/assets/0c46c10b-4429-4810-addb-dba2285c4772" />
+
+Link to live app:
+
 ## Run locally
 
 Download [`index.html`](index.html) and open it in your browser. No installation, build, or local server is required.
