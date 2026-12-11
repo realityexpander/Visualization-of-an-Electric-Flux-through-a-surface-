@@ -6,6 +6,9 @@ Rotate a flat surface in a uniform electric field and see how the field angle ch
 
 Link to live app: https://realityexpander.github.io/Visualization-of-an-Electric-Flux-through-a-surface-/
 
+Conversation with ChatGPT:
+https://chatgpt.com/g/g-p-6ad52a03ce348191a6ad6c228049dee0-ece-101-stuff/c/6b1c12b5-c9e0-83e9-bb66-c8cc2389a30d
+
 ## Run locally
 
 Download [`index.html`](index.html) and open it in your browser. No installation, build, or local server is required.
